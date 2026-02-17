@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SHEIN BOOKING - Pro Version</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+    <style>
+        :root {
+            --dark-pink: #CC2B74;
+            --light-pink: #F476A0;
+            --soft-bg: #FFF5F8;
+            --white: #FFFFFF;
+            --text-dark: #3D0D22;
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Fredoka', sans-serif;
+            background: linear-gradient(135deg, var(--light-pink), var(--soft-bg));
+            background-attachment: fixed;
+            padding: 10px;
+            color: var(--text-dark);
+        }
+
+        .container {
+            background: var(--white);
+            padding: 25px 20px;
+            border-radius: 35px;
+            width: 100%;
+            max-width: 550px;
+            box-shadow: 0 15px 35px rgba(204, 43, 116, 0.2);
+            text-align: center;
+            box-sizing: border-box;
+            margin: 15px auto;
+            border: 4px solid var(--dark-pink);
+            display: none;
+            animation: containerPop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes containerPop { 0% { transform: scale(0.9); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+        h1 { color: var(--dark-pink); margin-bottom: 15px; font-size: 28px; font-weight: 700; }
+
+        button {
+            width: 100%; padding: 15px; margin: 10px 0; border: none; border-radius: 20px;
+            font-size: 17px; font-weight: 700; cursor: pointer;
+            background: linear-gradient(45deg, var(--dark-pink), var(--light-pink));
+            color: white; transition: 0.3s; font-family: 'Fredoka', sans-serif;
+            box-shadow: 0 5px 15px rgba(204, 43, 116, 0.3);
+        }
+
+        button:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(204, 43, 116, 0.5); }
+
+        input, textarea, select {
+            width: 100%; padding: 14px; margin: 8px 0; border-radius: 18px;
+            border: 2px solid #FADADD; outline: none; font-size: 15px;
+            box-sizing: border-box; font-family: 'Fredoka', sans-serif; background: #FFF;
+        }
+
+        .order-card {
+            background: white; border: 2px solid var(--light-pink); border-radius: 25px;
+            padding: 18px; margin-bottom: 20px; text-align: left; font-size: 14px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+        }
+
+        .card-header {
+            color: var(--dark-pink); font-weight: 700; border-bottom: 1px solid #f0f0f0;
+            margin-bottom: 8px; font-size: 16px; display: flex; justify-content: space-between;
+        }
+
+        .sku-box {
+            background: #FFF9FB; padding: 10px; border-radius: 15px;
+            margin: 10px 0; border: 1px dashed var(--light-pink);
+        }
+
+        .status-badge {
+            display: inline-block; padding: 4px 12px; border-radius: 10px;
+            font-weight: 800; font-size: 12px; text-transform: uppercase;
+        }
+
+        .pending { background: #FFD93D; color: #6D5500; }
+        .completed { background: #2ecc71; color: #FFFFFF; }
+
+        .checkout-tabs { display: flex; gap: 10px; margin-bottom: 15px; }
+        .tab {
+            flex: 1; padding: 10px; border-radius: 15px; border: 2px solid #FADADD;
+            cursor: pointer; font-weight: bold; background: white;
+        }
+        .tab.active { background: var(--dark-pink); color: white; border-color: var(--dark-pink); }
+
+        .processing-screen {
+            position: fixed; inset: 0; background: rgba(255, 255, 255, 0.98);
+            display: none; justify-content: center; align-items: center;
+            flex-direction: column; z-index: 9999; text-align: center;
+        }
+
+        .loader {
+            width: 60px; height: 60px; border: 6px solid #f3f3f3;
+            border-top: 6px solid var(--dark-pink); border-radius: 50%;
+            animation: spin 1s linear infinite; margin-bottom: 15px;
+        }
+
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+        .success-anim { animation: successBounce 0.6s ease; color: #2ecc71; font-weight: 700; font-size: 20px; }
+        @keyframes successBounce { 0% { transform: scale(0.5); } 100% { transform: scale(1); } }
+    </style>
+</head>
+<body>
+
+<!-- HOME -->
+<div id="home" class="container" style="display:block;">
+    <h1>💖 SHEIN BOOKING</h1>
+    <button onclick="showPage('place')">🛍️ Place New Order</button>
+    <button onclick="showPage('status')">📦 Check My Order</button>
+    <button onclick="showPage('admin')">🔐 Admin Panel</button>
+</div>
+
+<!-- PLACE ORDER -->
+<div id="place" class="container">
+    <h1>🛍️ Order Details</h1>
+    <input type="text" id="name" placeholder="Full Name *">
+    <textarea id="address" placeholder="Complete Delivery Address *"></textarea>
+    <input type="text" id="phone" placeholder="Phone (11 digits only) *" maxlength="11">
+    <input type="text" id="zip" placeholder="Zip Code (Max 5) *" maxlength="5">
+    <textarea id="note" placeholder="Note to seller (optional)"></textarea>
+
+    <div class="checkout-tabs">
+        <div id="tabSingle" class="tab active" onclick="setCheckoutType('single')">Single</div>
+        <div id="tabBundle" class="tab" onclick="setCheckoutType('bundle')">Bundle</div>
+    </div>
+
+    <input type="number" id="itemCount" placeholder="How many items? *" oninput="renderItems()">
+    <div id="skuInputs"></div>
+
+    <div id="bundleCouponArea" style="display:none;">
+        <label><b>Select Bundle Voucher:</b></label>
+        <select id="bundleVoucher" onchange="updateTotal()">
+            <option value="170">70% Coupon - ₱170</option>
+            <option value="190">73% Coupon - ₱190</option>
+        </select>
+    </div>
+
+    <div id="totalPrice" style="font-size:24px; color:var(--dark-pink); font-weight:800; margin:15px 0;">Total: ₱0</div>
+
+    <div style="background:#fff; border:3px solid var(--dark-pink); border-radius:25px; padding:15px; margin-bottom:15px;">
+        <p><b>Scan QR to Pay</b></p>
+        <img src="https://i.postimg.cc/cvHL9B67/IMG-20260217-160823-892.jpg" style="width:180px; border-radius:15px;">
+        <input type="text" id="ref" placeholder="Gcash Reference Number *">
+    </div>
+
+    <button onclick="submitOrder()">✨ Book Now ✨</button>
+    <button onclick="showPage('home')" style="background:#eee; color:#555;">Back</button>
+</div>
+
+<!-- CUSTOMER SEARCH -->
+<div id="status" class="container">
+    <h1>🔍 My Status</h1>
+    <input type="text" id="searchName" placeholder="Enter Registered Name">
+    <button onclick="checkStatus()">Find My Order</button>
+    <div id="statusResult"></div>
+    <button onclick="showPage('home')" style="background:#eee; color:#555;">Back</button>
+</div>
+
+<!-- ADMIN LOGIN -->
+<div id="admin" class="container">
+    <h1>👑 Admin Login</h1>
+    <input type="password" id="adminPassword" placeholder="Enter Admin Password">
+    <button onclick="adminLogin()">Login</button>
+    <button onclick="showPage('home')" style="background:#eee; color:#555;">Back</button>
+</div>
+
+<!-- ADMIN DASHBOARD -->
+<div id="adminPanel" class="container" style="max-width: 650px;">
+    <h1>🎀 Manage Orders</h1>
+    <div id="adminOrders"></div>
+    <button onclick="location.reload()" style="background:var(--dark-pink)">Logout</button>
+</div>
+
+<!-- PROCESSING POPUP -->
+<div id="processingScreen" class="processing-screen">
+    <div id="loader" class="loader"></div>
+    <div id="processMsg">PROCESSING PLEASE WAIT...</div>
+</div>
+
+<script>
+const firebaseConfig = {
+    apiKey: "AIzaSyBhvfpCUc_WtTK4yHUAUvlA8QLv21N1t24",
+    authDomain: "mybooking-81b33.firebaseapp.com",
+    databaseURL: "https://mybooking-81b33-default-rtdb.firebaseio.com",
+    projectId: "mybooking-81b33",
+    storageBucket: "mybooking-81b33.firebasestorage.app",
+    messagingSenderId: "223430528943",
+    appId: "1:223430528943:web:59a763e18f361e30efe95a"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+let currentType = 'single';
+
+function showPage(p){
+    document.querySelectorAll('.container').forEach(c => c.style.display='none');
+    document.getElementById(p).style.display='block';
+}
+
+function setCheckoutType(type){
+    currentType = type;
+    document.getElementById('tabSingle').className = type === 'single' ? 'tab active' : 'tab';
+    document.getElementById('tabBundle').className = type === 'bundle' ? 'tab active' : 'tab';
+    document.getElementById('bundleCouponArea').style.display = type === 'bundle' ? 'block' : 'none';
+    renderItems();
+}
+
+function renderItems(){
+    const count = parseInt(document.getElementById("itemCount").value) || 0;
+    const skuDiv = document.getElementById("skuInputs");
+    skuDiv.innerHTML = "";
+    for(let i=1; i<=count; i++){
+        const div = document.createElement("div");
+        div.className = "sku-box";
+        let html = `<b>Item #${i}</b> <input type="text" placeholder="SKU *" class="sku"> <div style="display:flex; gap:10px;"><input type="text" placeholder="Size" class="skuSize"><input type="text" placeholder="Color" class="skuColor"></div>`;
+        if(currentType === 'single') html += `<select class="voucher" onchange="updateTotal()"><option value="90">70% - ₱90</option><option value="100">73% - ₱100</option></select>`;
+        div.innerHTML = html;
+        skuDiv.appendChild(div);
+    }
+    updateTotal();
+}
+
+function updateTotal(){
+    let total = 0;
+    if(currentType === 'bundle') total = parseInt(document.getElementById("bundleVoucher").value) || 0;
+    else document.querySelectorAll(".voucher").forEach(v => total += parseInt(v.value));
+    document.getElementById("totalPrice").innerText = `Total: ₱${total}`;
+}
+
+function submitOrder(){
+    const name = document.getElementById("name").value.trim();
+    const phone = document.getElementById("phone").value.trim();
+    const address = document.getElementById("address").value.trim();
+    const ref = document.getElementById("ref").value.trim();
+    const zip = document.getElementById("zip").value.trim();
+    if(!name || !address || !ref || !zip || !/^\d{11}$/.test(phone)){ alert("Fill all fields correctly!"); return; }
+
+    let items = [];
+    document.querySelectorAll("#skuInputs > div").forEach(e => {
+        items.push({
+            sku: e.querySelector(".sku").value,
+            size: e.querySelector(".skuSize").value || "-",
+            color: e.querySelector(".skuColor").value || "-",
+            voucher: currentType === 'single' ? e.querySelector(".voucher").value : "Bundle"
+        });
+    });
+
+    const orderData = {
+        id: Date.now(), name, phone, ref, address, zip, 
+        note: document.getElementById("note").value,
+        skus: items, total: document.getElementById("totalPrice").innerText,
+        status: "PENDING", adminNote: "", type: currentType
+    };
+
+    document.getElementById("processingScreen").style.display = "flex";
+
+    db.ref('orders/').push(orderData).then(() => {
+        let local = JSON.parse(localStorage.getItem("shein_v4_history") || "[]");
+        local.push(orderData);
+        localStorage.setItem("shein_v4_history", JSON.stringify(local));
+
+        setTimeout(() => {
+            document.getElementById("loader").style.display="none";
+            document.getElementById("processMsg").innerHTML = "<div class='success-anim'>THANK YOU FOR YOUR ORDER!<br>PLEASE WAIT 'TIL 24HRS FOR ORDERS TO BE CONFIRMED.</div>";
+            setTimeout(() => location.reload(), 3000);
+        }, 2000);
+    });
+}
+
+// ====== CUSTOMER SYNC & PERSISTENCE ======
+function checkStatus() {
+    const search = document.getElementById("searchName").value.toLowerCase();
+    const res = document.getElementById("statusResult");
+    let localHist = JSON.parse(localStorage.getItem("shein_v4_history") || "[]");
+    res.innerHTML = "Syncing with Database...";
+
+    db.ref('orders/').once('value', snap => {
+        res.innerHTML = "";
+        let remote = [];
+        snap.forEach(c => { if(c.val().name.toLowerCase() === search) remote.push(c.val()); });
+
+        // Update local history if remote found a status change
+        remote.forEach(ro => {
+            let idx = localHist.findIndex(lo => lo.id === ro.id);
+            if(idx !== -1) {
+                localHist[idx].status = ro.status;
+                localHist[idx].adminNote = ro.adminNote;
+            } else { localHist.push(ro); }
+        });
+        localStorage.setItem("shein_v4_history", JSON.stringify(localHist));
+
+        let userOrders = localHist.filter(o => o.name.toLowerCase() === search);
+        if(userOrders.length === 0) { res.innerHTML = "No orders found."; return; }
+
+        userOrders.forEach(o => {
+            const isComp = o.status === "COMPLETED";
+            const div = document.createElement("div");
+            div.className = "order-card";
+            div.innerHTML = `
+                <div class="card-header">Status: <span class="status-badge ${isComp ? 'completed' : 'pending'}">${o.status}</span></div>
+                <b>Ref:</b> ${o.ref} | <b>Total:</b> ${o.total}<br>
+                <b>Staff Note:</b> <span style="color:var(--dark-pink); font-weight:bold;">${o.adminNote || "Checking Reference..."}</span><br>
+                <div class="sku-box">
+                    <b>Your Order Details:</b><br>
+                    <b>Address:</b> ${o.address} (${o.zip})<br>
+                    <b>Phone:</b> ${o.phone}<br>
+                    ${o.skus.map(s => `• ${s.sku} | ${s.size} | ${s.color}`).join("<br>")}
+                </div>
+                <button onclick="deleteLocalOrder(${o.id})" style="background:#666; font-size:12px; padding:8px;">Delete this record from my phone 🗑️</button>`;
+            res.appendChild(div);
+        });
+    });
+}
+
+function deleteLocalOrder(id){
+    if(confirm("Delete this history?")){
+        let h = JSON.parse(localStorage.getItem("shein_v4_history") || "[]");
+        h = h.filter(o => o.id !== id);
+        localStorage.setItem("shein_v4_history", JSON.stringify(h));
+        checkStatus();
+    }
+}
+
+// ====== ADMIN PANEL ======
+const ADMIN_PASS = "shaienaracart0910";
+function adminLogin(){
+    if(document.getElementById("adminPassword").value === ADMIN_PASS){ showPage('adminPanel'); loadOrders(); }
+    else alert("Wrong Password!");
+}
+
+function loadOrders(){
+    db.ref('orders/').on('value', snap => {
+        const container = document.getElementById("adminOrders");
+        container.innerHTML = "";
+        snap.forEach(child => {
+            const o = child.val();
+            const k = child.key;
+            const div = document.createElement("div");
+            div.className = "order-card";
+            div.innerHTML = `
+                <div class="card-header">${o.name} <span class="status-badge ${o.status === 'COMPLETED' ? 'completed' : 'pending'}">${o.status}</span></div>
+                <b>Details:</b> ${o.phone} | ${o.total} | ${o.ref}<br>
+                <b>Addr:</b> ${o.address} (${o.zip})<br>
+                <b>Note:</b> ${o.note || "None"}<br>
+                <div class="sku-box">${o.skus.map(s => `• ${s.sku} (${s.size}/${s.color})`).join("<br>")}</div>
+                <textarea id="adm-note-${k}" placeholder="Enter Staff Note (MANDATORY)">${o.adminNote || ""}</textarea>
+                <button onclick="confirmOrder('${k}')" style="background:#2ecc71;">CONFIRM & MARK COMPLETED ✅</button>
+                <button onclick="delOrder('${k}')" style="background:#e74c3c;">DELETE FROM ADMIN PANEL ❌</button>`;
+            container.appendChild(div);
+        });
+    });
+}
+
+window.confirmOrder = (k) => {
+    const n = document.getElementById(`adm-note-${k}`).value.trim();
+    if(!n) { alert("Notes are mandatory!"); return; }
+    db.ref('orders/'+k).update({ status: "COMPLETED", adminNote: n });
+    alert("Order Completed!");
+};
+
+window.delOrder = (k) => { if(confirm("Delete from database? Customer will keep their copy if they synced once.")) db.ref('orders/'+k).remove(); };
+</script>
+</body>
+</html>
